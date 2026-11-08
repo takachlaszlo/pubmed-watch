@@ -26,7 +26,7 @@ blocks:
     OR neonat*[tiab] OR newborn*[tiab] OR adolescen*[tiab] OR preterm[tiab])
   # gyermek – szigorú: a címben vagy a folyóirat nevében
   ped_title: >-
-    (child*[ti] OR paediatr*[ti] OR pediatr*[ti] OR infant*[ti] OR neonat*[ti] OR newborn*[ti]
+    (child[ti] OR children*[ti] OR childhood[ti] OR "child's"[ti] OR paediatr*[ti] OR pediatr*[ti] OR infant*[ti] OR neonat*[ti] OR newborn*[ti]
     OR adolescen*[ti] OR preterm[ti] OR youth[ti] OR juvenile[ti] OR "school-age*"[ti] OR kindergarten*[ti]
     OR pediatr*[ta] OR paediatr*[ta] OR neonat*[ta] OR perinat*[ta] OR child*[ta] OR infant*[ta])
   infection: >-
@@ -40,7 +40,7 @@ blocks:
     OR bacteremia[ti] OR bacteraemia[ti] OR osteomyelitis[ti] OR endocarditis[ti] OR tuberculosis[ti] OR HIV[ti]
     OR hepatitis[ti] OR COVID*[ti] OR SARS-CoV-2[ti] OR influenza[ti] OR RSV[ti] OR "respiratory syncytial"[ti]
     OR measles[ti] OR pertussis[ti] OR malaria[ti] OR fungal[ti] OR candid*[ti] OR aspergill*[ti] OR cytomegalovirus[ti]
-    OR CMV[ti] OR "urinary tract"[ti] OR otitis[ti] OR pharyngitis[ti] OR bronchiolitis[ti] OR cellulitis[ti]
+    OR CMV[ti] OR otitis[ti] OR pharyngitis[ti] OR bronchiolitis[ti] OR cellulitis[ti]
     OR staphylococc*[ti] OR streptococc*[ti] OR "Clostridioides"[ti] OR "drug-resistan*"[ti] OR "antimicrobial resistance"[ti]
     OR "antibiotic resistance"[ti] OR multidrug[ti] OR carbapenem*[ti]
     OR infect*[ta] OR "Antimicrob Agents Chemother"[ta] OR "J Antimicrob Chemother"[ta] OR "Euro Surveill"[ta] OR "Vaccine"[ta])
@@ -83,9 +83,35 @@ blocks:
   trial_protocol: >-
     (("Clinical Trial Protocol"[pt] OR (protocol[ti] AND (trial[tiab] OR randomi*[tiab] OR study[ti])))
     NOT ("systematic review"[ti] OR "scoping review"[ti] OR "meta-analysis"[ti]))
+  # A 2026. okt.–nov. letöltéseinek tételes átnézése alapján: ezek a témák a gyermekgyógyász-infektológus
+  # számára nem relevánsak, és a fenti kulcsszavak csak véletlenül fogták meg őket. Ha a cím mégis fertőzéses
+  # témájú, a gyermek-témában bent maradnak (lásd a lekérdezést).
+  # Gyermek-téma: nem klinikai (pedagógia, sportteljesítmény, kutatásmódszertan) és csak anyai (szülészeti) témák.
+  ped_nonclinical: >-
+    (bibliometric*[ti] OR "physical education"[ti] OR athlete*[ti] OR basketball[ti] OR football[ti] OR soccer[ti]
+    OR "fitness test*"[ti] OR teacher*[ti] OR "teaching model*"[ti] OR pedagog*[ti] OR "qualitative research"[ti]
+    OR "grounded theory"[ti] OR "participatory research"[ti] OR "participatory health research"[ti] OR "child-robot"[ti] OR "social robot*"[ti]
+    OR childbirth[ti] OR childbearing[ti] OR maternity[ti] OR "obstetric violence"[ti] OR "surrogate mother*"[ti]
+    OR postpartum[ti] OR offender*[ti] OR students[ti] OR music*[ti])
+  # Infektológia-téma: a kulcsszavak nem fertőzéses jelentései (gyógyszerrezisztens epilepszia, nem fertőzéses
+  # uveitis, alsó húgyúti tünetek, alkoholos hepatitis, daganatvakcina, MDR daganatsejt), állat/növény, TCM, bibliometria.
+  id_offtopic: >-
+    (bibliometric*[ti] OR "traditional Chinese medicine"[ti] OR TCM[ti] OR "Chinese herbal"[ti] OR "Mongolian medicine"[ti]
+    OR feline[ti] OR equine[ti] OR amphibian*[ti] OR reptile*[ti] OR aquaculture[ti] OR fish[ti] OR plant*[ti]
+    OR crop*[ti] OR phytopath*[ti] OR "Pest Manag Sci"[ta] OR "non-infectious"[ti] OR noninfectious[ti] OR epilep*[ti]
+    OR "cancer vaccin*"[ti] OR "tumor vaccin*"[ti] OR "tumour vaccin*"[ti] OR "cancer cell*"[ti] OR "leukemia cell*"[ti]
+    OR K562[ti] OR "alcohol-associated hepatitis"[ti] OR "alcoholic hepatitis"[ti] OR "autoimmune hepatitis"[ti]
+    OR "lower urinary tract symptom*"[ti] OR LUTS[ti])
+  # "A COVID-19 alatt" vizsgált nem fertőzéses témák (kórházszervezés, mentális egészség, testsúly) – kivéve, ha a cím
+  # fertőzésről, oltásról, antibiotikumról is szól.
+  covid_context_only: >-
+    (("COVID-19 pandemic"[ti] OR "during COVID*"[ti] OR "during the COVID*"[ti] OR "under COVID*"[ti] OR "post-pandemic"[ti])
+    NOT (infect*[ti] OR vaccin*[ti] OR immuniz*[ti] OR immunis*[ti] OR antibiotic*[ti] OR antimicrobial*[ti] OR sepsis[ti]
+    OR transmission[ti] OR "long COVID"[ti] OR "post-COVID"[ti] OR SARS-CoV-2[ti]))
   exclude: >-
     NOT (Comment[pt] OR Letter[pt] OR Editorial[pt] OR News[pt] OR "Published Erratum"[pt] OR "Case Reports"[pt]
-    OR erratum[ti] OR correction[ti] OR retracted[ti]) NOT ("Animals"[MeSH] NOT "Humans"[MeSH])
+    OR "Retraction of Publication"[pt] OR erratum[ti] OR correction[ti] OR retracted[ti] OR retraction[ti]
+    OR "plain language summary"[ti]) NOT ("Animals"[MeSH] NOT "Humans"[MeSH])
 
 # Témák PRIORITÁSI sorrendben: ha egy cikk több témába is esik, a levélben az első
 # találó téma szekciójában jelenik meg (a többi címkeként). Az irányelvek mindig az
@@ -106,11 +132,11 @@ topics:
   - id: gyermek-iranyelv-review
     label: Gyermekgyógyászat
     section: review-gyermek
-    query: '{ped_title} AND ({guideline} OR {systematic_review}) {exclude}'
+    query: '{ped_title} AND ({guideline} OR {systematic_review}) NOT ({ped_nonclinical} NOT {infection_title}) {exclude}'
   - id: infektologia-iranyelv-review
     label: Infektológia
     section: review-infektologia
-    query: '{infection_title} AND ({guideline} OR {systematic_review}) {no_veterinary} {exclude}'
+    query: '{infection_title} AND ({guideline} OR {systematic_review}) {no_veterinary} NOT {id_offtopic} NOT {covid_context_only} {exclude}'
   - id: innovacio
     label: Innováció
     section: innovacio
