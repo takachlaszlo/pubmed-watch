@@ -16,8 +16,13 @@ AI nincs benne: a szűrés átlátható PubMed-lekérdezésekkel történik.
 | 5 | Infektológiai irányelvek és review-k | irányelv/konszenzus + szisztematikus review/metaanalízis × fertőzés (címben / ID-folyóirat) |
 | + | Folyamatban lévő vizsgálatok | új, nem lezárt ClinicalTrials.gov-regisztrációk (≤21 év, ID/AMS) és PubMed-vizsgálati protokollok |
 
-Minden témából kiesnek a hozzászólások, levelek, editorialok, hírek, erratumok, esetismertetések
-és a csak állatkísérletes cikkek. A lekérdezések a [`config/config.yaml`](config/config.yaml)-ban vannak,
+Minden témából kiesnek a hozzászólások, levelek, editorialok, hírek, erratumok, visszavonások, laikus
+összefoglalók, esetismertetések és a csak állatkísérletes cikkek. A 2026. okt.–nov. letöltéseinek tételes
+átnézése alapján a 4. témából kimaradnak a nem klinikai (pedagógia, sportteljesítmény, kutatásmódszertan) és a csak
+szülészeti témák (`ped_nonclinical`), az 5. témából a fertőzéses kulcsszavak nem fertőzéses jelentései (pl.
+gyógyszerrezisztens epilepszia, alsó húgyúti tünetek, daganatvakcina), az állat- és növénygyógyászat, a TCM, a bibliometria
+(`id_offtopic`) és a COVID-időszakban vizsgált nem fertőzéses témák (`covid_context_only`). A fertőzéses témájú
+gyermek-cikkek akkor is bent maradnak, ha más szakma folyóiratában jelennek meg. A lekérdezések a [`config/config.yaml`](config/config.yaml)-ban vannak,
 közös építőkövekből (`blocks`). Egy szűrőt elég egy helyen javítani.
 
 ## Napi levél
