@@ -11,8 +11,8 @@ from .api import serve_in_background
 from .config import load_config
 from .downloads import organize_all, scan_pdf_dir
 from .storage import Storage as _Storage
-from .runner import (make_http, refresh_bibliography_job, refresh_links, repair_pmc_supplements, run_once,
-                     send_digest)
+from .runner import (make_http, recheck_downloaded_pdfs, refresh_bibliography_job, refresh_links,
+                     repair_pmc_supplements, run_once, send_digest)
 from .storage import Storage
 
 log = logging.getLogger(__name__)
@@ -105,6 +105,11 @@ def _startup_tasks(config_path: str | None) -> None:
             storage.close()
     except Exception:
         log.exception("a PDF-ek rendezése indításkor sikertelen")
+    try:
+        # one-off: the content check is new; files saved before it are checked once (supplements, other papers)
+        _once(cfg, "pdf_content_check", "2026-11-17", lambda: recheck_downloaded_pdfs(cfg))
+    except Exception:
+        log.exception("a letöltött PDF-ek ellenőrzése sikertelen")
     # a newly configured source (a key added to the compose) searches all recent articles once, automatically
     signature = sources_signature(cfg)
     try:

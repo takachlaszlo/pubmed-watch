@@ -29,11 +29,13 @@ import sqlite3
 import threading
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
 from . import selfupdate
 from .config import Config
-from .downloads import inbox_relpath, organize_all, pdf_filename, pdf_relpath, safe_relpath, scan_pdf_dir
+from .downloads import inbox_relpath, organize_all, pdf_filename, pdf_relpath, safe_relpath, scan_pdf_dir, set_aside
+from .pdfcheck import check_pdf
 from .http import redact
 from .openaccess import (ELSEVIER_ARTICLE, PROXY_SOURCES, elsevier_headers, openalex_pdf_url, wiley_headers,
                          wiley_url)
@@ -154,6 +156,19 @@ def handle(cfg: Config, storage: Storage, path: str, params: dict[str, str]) -> 
     raise ApiError(404, "ismeretlen útvonal")
 
 
+def wrong_file(cfg: Config, storage: Storage, pmid: str, relpath: str) -> str:
+    """Why the saved file is not the article's PDF ('' if it may well be, or if it cannot be judged)."""
+    full = Path(cfg.api.pdf_dir) / relpath
+    if not full.is_file():
+        return ""
+    article = storage.article(pmid) or {}
+    try:
+        return check_pdf(full, article.get("title", ""))
+    except Exception as exc:  # the check must never lose a download
+        log.info("a PDF ellenőrzése sikertelen (%s): %s", pmid, redact(exc))
+        return ""
+
+
 def handle_post(cfg: Config, storage: Storage, path: str, payload: object) -> tuple[int, str, bytes]:
     """The one write the API accepts: n8n reporting the outcome of a PDF download attempt."""
     parts = [p for p in path.split("/") if p]
@@ -178,9 +193,16 @@ def handle_post(cfg: Config, storage: Storage, path: str, payload: object) -> tu
         raise ApiError(400, "a path a PDF-mappához képest relatív, .pdf végű útvonal legyen, '..' nélkül")
     # a problem on our side (the folder is not writable) says nothing about the article: try again tomorrow
     local = payload.get("stage") == "save"
+    error = str(payload.get("error", ""))
+    if status == "ok" and path and cfg.api.pdf_dir:
+        wrong = wrong_file(cfg, storage, pmid, path)
+        if wrong:  # a supplement or another paper under the article's name: set aside, offer again later
+            set_aside(cfg.api.pdf_dir, path, pmid, version, keep_dirs=(cfg.downloads.inbox,))
+            log.warning("nem a cikk PDF-je jött le (%s): %s", pmid, wrong)
+            status, error, path = "failed", f"nem a cikk PDF-je: {wrong}", ""
     row = storage.report_download(
         pmid, status, datetime.now().astimezone(), cfg.downloads.retry_every_days, path=path,
-        size=size if isinstance(size, int) else None, error=str(payload.get("error", "")),
+        size=size if isinstance(size, int) else None, error=error,
         retry_in_days=1 if local else None, version=version)
     if status == "ok":
         organize_all(storage, cfg.api.pdf_dir, cfg.downloads.folders, cfg.downloads.inbox, only_pmid=pmid)

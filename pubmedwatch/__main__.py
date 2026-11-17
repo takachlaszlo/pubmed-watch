@@ -48,6 +48,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("refresh-links", help="PDF/teljes szöveg linkek újrakeresése a friss cikkeknél")
     sub.add_parser("refresh-bibliography", help="kötet/szám újraolvasása a PubMedből, ahol még hiányzik")
     sub.add_parser("organize", help="a letöltött PDF-ek mappákba rendezése (folyóirat/issue)")
+    sub.add_parser("check-pdfs", help="a letöltött PDF-ek ellenőrzése: ami nem a cikk (melléklet, másik cikk), "
+                                      "a _hibas mappába kerül, a cikk újra letöltésre vár")
     sub.add_parser("serve", help="csak az API futtatása")
     sub.add_parser("test-mail", help="próbalevél küldése az SMTP-beállítások ellenőrzéséhez")
     args = parser.parse_args(argv)
@@ -79,6 +81,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"áthelyezve: {organize_all(storage, cfg.api.pdf_dir, cfg.downloads.folders, cfg.downloads.inbox)}")
         finally:
             storage.close()
+    elif args.command == "check-pdfs":
+        from .runner import recheck_downloaded_pdfs
+        print(f"félretéve (nem a cikk PDF-je): {recheck_downloaded_pdfs(cfg)}")
     elif args.command == "serve":
         from .api import make_server
         server = make_server(cfg)

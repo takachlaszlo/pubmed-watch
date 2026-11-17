@@ -211,6 +211,42 @@ def repair_pmc_supplements(cfg: Config, http: HttpClient | None = None, now: dat
         storage.close()
 
 
+def recheck_downloaded_pdfs(cfg: Config, now: datetime | None = None) -> int:
+    """One-off (and `check-pdfs` command): reads the first pages of every downloaded PDF, wherever it is in the PDF
+    folder, and sets aside the ones that are not the article (a supplement, another paper) into `_hibas/`; the
+    article is then offered for download again. Returns how many were set aside."""
+    from .downloads import WRONG_DIR, scan_pdf_dir, set_aside
+    from .pdfcheck import check_pdf
+    if not cfg.api.pdf_dir:
+        return 0
+    now = now or datetime.now().astimezone()
+    root = Path(cfg.api.pdf_dir)
+    storage = Storage(cfg.data_dir)
+    try:
+        wrong = 0
+        for pmid, version, rel, _size, _modified in scan_pdf_dir(root):
+            if rel.startswith(WRONG_DIR + "/"):
+                continue
+            article = storage.article(pmid)
+            if article is None:
+                continue
+            try:
+                reason = check_pdf(root / rel, article.get("title", ""))
+            except Exception as exc:  # never lose a file over a failed check
+                log.info("a PDF ellenőrzése sikertelen (%s): %s", rel, exc)
+                continue
+            if not reason or not set_aside(root, rel, pmid, version, keep_dirs=(cfg.downloads.inbox,)):
+                continue
+            storage.offer_again(pmid, version, now, f"nem a cikk PDF-je: {reason}")
+            log.warning("nem a cikk PDF-je, félretéve (%s): %s", rel, reason)
+            wrong += 1
+        storage.commit()
+        log.info("letöltött PDF-ek ellenőrzése kész: %d fájl nem a cikké, félretéve a(z) %s mappába", wrong, WRONG_DIR)
+        return wrong
+    finally:
+        storage.close()
+
+
 def refresh_bibliography_job(cfg: Config, http: HttpClient | None = None, today: date | None = None) -> int:
     storage = Storage(cfg.data_dir)
     try:

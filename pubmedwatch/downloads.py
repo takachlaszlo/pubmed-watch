@@ -169,6 +169,31 @@ def organize_file(root: Path | str, current: str, target: str, keep_dirs: tuple[
     return target
 
 
+WRONG_DIR = "_hibas"
+WRONG_NOTE = """Ezek a fájlok a cikk neve alatt töltődtek le, de nem a cikk PDF-jei (pl. csak a "Data Sharing Statement"
+melléklet, vagy egy másik folyóirat azonos azonosítójú cikke). A figyelő a letöltés után beleolvas a PDF első
+oldalaiba, és ha nem egyezik a cikk címével, ide teszi, a cikket pedig később újra felajánlja letöltésre (egy jobb
+forrásból, pl. ha megjelenik a PMC-másolat). A fájlnév eleje a cikk PMID-je. A mappa nyugodtan törölhető.
+"""
+
+
+def set_aside(root: Path | str, current: str, pmid: str, version: str = "vor", keep_dirs: tuple[str, ...] = ()) -> str:
+    """Moves a downloaded file that turned out not to be the article to `_hibas/`, under a name our scan does not
+    count as the article (so it is offered for download again). Returns the new relative path, or ''."""
+    root = Path(root)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    target = f"{WRONG_DIR}/{pmid}_{version}_{stamp}.pdf"  # never matches the YYYY-<pmid>-... pattern
+    moved = organize_file(root, current, target, keep_dirs=keep_dirs)
+    if moved:
+        note = root / WRONG_DIR / "OLVASS_EL.txt"
+        if not note.exists():
+            try:
+                note.write_text(WRONG_NOTE, encoding="utf-8")
+            except OSError:
+                pass
+    return moved
+
+
 def organize_all(storage, root: Path | str, folders: list[str], inbox: str = DEFAULT_INBOX,
                  only_pmid: str | None = None) -> int:
     """Puts every downloaded PDF into the folder its article belongs to now. Only files still sitting exactly

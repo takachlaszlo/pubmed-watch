@@ -127,6 +127,13 @@ túléli a workflow újraimportálását és a kézi próbafutásokat is. Az n8n
   letöltés végleges, és a későn érkező hibajelentés sem írhatja felül, (3) lemezellenőrzés: ami a PDF-mappában már
   ott van (a fájlnév tartalmazza a PMID-t, bárhol a mappafában), azt letöltöttnek veszi, akkor is, ha az n8n nem
   jelentett vissza.
+- **Tényleg a cikk jött le?** A jelentés után a figyelő beleolvas a PDF első három oldalába (`pypdf`). Ha az csak egy
+  melléklet (pl. „Data Sharing Statement”, „Supplemental Online Content”), vagy a cikk címének szavai alig szerepelnek
+  benne (egy másik folyóirat azonos azonosítójú cikke), a fájl a `_hibas` mappába kerül olyan néven, amelyet a
+  lemezellenőrzés nem számít a cikknek, a letöltés pedig sikertelennek minősül, és havonta újra felajánlódik (ha
+  közben jobb forrás, pl. a PMC-másolat megjelenik, azonnal). Ami nem olvasható (szkennelt PDF), azt elfogadja; a nem
+  angol cikkek fordított (szögletes zárójeles) címét nem veti össze. Bevezetésekor egyszer a már letöltött PDF-eket is
+  átnézi (kézzel: `python -m pubmedwatch check-pdfs`).
 - **Ami nem sikerült, azt havonta újrapróbálja, egy évig.** A hibás letöltést a figyelő 30 nap múlva ajánlja fel újra,
   az első próbálkozástól számított 365 napig (`retry_every_days`, `retry_for_days`). Ha közben a PDF-link megváltozott
   (új forrás), nem várja meg a hónapot. A mentési hibát (az n8n nem tudott írni a mappába) holnap újrapróbálja, mert az
