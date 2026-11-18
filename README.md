@@ -57,6 +57,7 @@ a `http://192.168.1.168:8765` címen:
 | `GET /downloads/due` | amit az n8n most letölthet (lásd lent); szűrő: `hours` (alapból 24) |
 | `GET /downloads` | a letöltési nyilvántartás; szűrő: `status=ok/failed` |
 | `POST /downloads/report` | az n8n jelenti egy letöltés eredményét (az API egyetlen írási művelete) |
+| `GET /fetch/{pmid}` | **bármelyik** PubMed-cikk PDF-je kérésre, akkor is, ha a figyelő nem követi: a napi linkkeresés forrásait kérdezi végig a megszokott sorrendben (PMC S3, Unpaywall, Elsevier, Wiley, CORE, OpenAlex), és az első valódi PDF-et adja vissza (`X-PDF-Source` fejléc: a forrás). Az adatbázisba nem ír. Ha egyik forrás sem ad PDF-et: 404 és a `tried` lista arról, melyik forrás mit válaszolt. `?info=1`: csak a keresés eredménye JSON-ban, letöltés nélkül. Az elutasítást (403, fizetős tartalom) itt sem kerüli meg. |
 
 Egy cikk rekordja (rövidítve):
 

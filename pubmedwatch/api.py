@@ -16,6 +16,10 @@ GET /downloads/due?hours=         what the n8n workflow should download now (see
 GET /downloads/file/<pmid>        the PDF of a source that needs a key (Elsevier, Wiley, OpenAlex), fetched by this
                                   service so that the key never leaves the NAS
 GET /downloads?status=            the download ledger (ok | failed)
+GET /fetch/<pmid>                 the PDF of ANY PubMed article, watched or not: the sources of the daily link search
+                                  are asked on the spot (see ondemand.find_pdf); nothing is stored. 404 with the list
+                                  of what each source answered if no source gives a PDF to a script.
+GET /fetch/<pmid>?info=1          the same lookup as JSON (article, source, what was tried), without the download
 POST /downloads/report            {"pmid", "version", "status": "ok"|"failed", "path", "error", "stage"}: n8n reports
                                   each attempt (a saved PDF is then filed into its journal/issue folder);
                                   the only write the API accepts
@@ -37,8 +41,9 @@ from .config import Config
 from .downloads import inbox_relpath, organize_all, pdf_filename, pdf_relpath, safe_relpath, scan_pdf_dir, set_aside
 from .pdfcheck import check_pdf
 from .http import redact
-from .openaccess import (ELSEVIER_ARTICLE, PROXY_SOURCES, elsevier_headers, openalex_pdf_url, wiley_headers,
-                         wiley_url)
+from .ondemand import find_pdf
+from .openaccess import (DIRECT_SOURCES, ELSEVIER_ARTICLE, PROXY_SOURCES, elsevier_headers, openalex_pdf_url,
+                         wiley_headers, wiley_url)
 from .storage import Storage
 
 log = logging.getLogger(__name__)
@@ -233,6 +238,9 @@ def make_server(cfg: Config, host: str = "0.0.0.0", http=None) -> ThreadingHTTPS
             if article is None:
                 raise ApiError(404, "nincs ilyen cikk")
             url, headers = upstream_for(cfg, article)
+            self._stream_pdf(pmid, url, headers, pdf_filename(article))
+
+        def _stream_pdf(self, pmid: str, url: str, headers: dict, filename: str, source: str = "") -> None:
             try:
                 # one try only: n8n waits at most two minutes, and a failed try comes back at the next daily run
                 resp = http.stream(url, headers=headers, attempts=1)
@@ -245,7 +253,9 @@ def make_server(cfg: Config, host: str = "0.0.0.0", http=None) -> ThreadingHTTPS
                     raise ApiError(502, "a forrás nem PDF-et adott vissza")
                 self.send_response(200)
                 self.send_header("Content-Type", "application/pdf")
-                self.send_header("Content-Disposition", f'attachment; filename="{pdf_filename(article)}"')
+                self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+                if source:
+                    self.send_header("X-PDF-Source", source)
                 self.end_headers()
                 try:
                     self.wfile.write(first)
@@ -256,6 +266,35 @@ def make_server(cfg: Config, host: str = "0.0.0.0", http=None) -> ThreadingHTTPS
             finally:
                 resp.close()
 
+        def _fetch_any(self, pmid: str, info: bool) -> None:
+            """The PDF of any PubMed article, looked up on the spot. The database is not touched."""
+            try:
+                article, links, tried = find_pdf(cfg, http, pmid)
+            except Exception as exc:
+                raise ApiError(502, f"a PubMed-lekérdezés nem sikerült: {redact(exc)}")
+            if article is None:
+                raise ApiError(404, "a PubMed nem ismer ilyen PMID-et")
+            summary = {"pmid": pmid, "doi": article.get("doi") or "", "pmcid": article.get("pmcid") or "",
+                       "title": article.get("title") or "", "journal": article.get("journal_abbrev") or "",
+                       "year": article.get("pub_year") or "", "source": links.pdf_source if links else "",
+                       "filename": pdf_filename(article), "tried": tried}
+            if links is None:
+                summary["error"] = "egyik forrás sem ad programból letölthető PDF-et"
+            if info or links is None:
+                body = json.dumps(summary, ensure_ascii=False).encode()
+                self.send_response(200 if links else 404)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if links.pdf_source in DIRECT_SOURCES:
+                url, headers = links.url_pdf, {}
+            else:
+                url, headers = upstream_for(cfg, {"pdf_source": links.pdf_source, "doi": article.get("doi"),
+                                                  "openalex_id": links.openalex_id})
+            self._stream_pdf(pmid, url, headers, pdf_filename(article), links.pdf_source)
+
         def do_GET(self) -> None:  # noqa: N802 (http.server naming)
             url = urlsplit(self.path)
             params = {k: v[-1] for k, v in parse_qs(url.query).items()}
@@ -265,6 +304,9 @@ def make_server(cfg: Config, host: str = "0.0.0.0", http=None) -> ThreadingHTTPS
                     raise ApiError(401, "hiányzó vagy hibás X-API-Key fejléc")
                 if len(parts) == 3 and parts[:2] == ["downloads", "file"] and parts[2].isdigit():
                     self._proxy_pdf(parts[2])
+                    return
+                if len(parts) == 2 and parts[0] == "fetch" and parts[1].isdigit():
+                    self._fetch_any(parts[1], params.get("info", "") in ("1", "true"))
                     return
                 with lock:
                     try:
