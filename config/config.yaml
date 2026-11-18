@@ -190,6 +190,9 @@ downloads:
   # Az n8n nem tud mappát létrehozni, ezért ebbe az egy, mindig létező mappába ment; innen a figyelő
   # teszi át a PDF-et a végleges mappába (és javítja, ha a PubMed később kiadja az issue-t).
   inbox: _inbox
+  # A kérésre (GET /fetch/<pmid>) letöltött cikkek külön mappája a PDF-mappán belül; a napi letöltésekkel nem
+  # keveredik (a fájlnév "PMID"-vel kezdődik, így a napi nyilvántartás sem veszi letöltöttnek). Üres = nem ment.
+  on_demand: _keresre
   # Mely szekciók PDF-jeit töltse le az n8n (üres lista = mindet). Ezt mostantól itt kell állítani, nem az n8n-ben.
   sections: [iranyelvek, gyermek-ams, gyermekinfektologia, review-gyermek, review-infektologia]
   # Szűkítés cikktípusra (guideline, systematic_review, rct, protocol, review, other); üres = bármi

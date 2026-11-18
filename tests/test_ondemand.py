@@ -110,3 +110,24 @@ def test_fetch_says_what_was_tried_when_nothing_gives_a_pdf(cfg):
         assert err.value.code == 404
     finally:
         server.shutdown()
+
+
+def test_fetched_pdfs_are_kept_apart_from_the_daily_downloads(cfg, tmp_path):
+    from pubmedwatch.downloads import scan_pdf_dir
+    cfg.api.pdf_dir = tmp_path / "pdfs"
+    cfg.api.pdf_dir.mkdir()
+    cfg.sources.elsevier_api_key = "K"
+    http = StreamHttp(cfg, europepmc=NO_EPMC, elsevier_entitled=(ELS_DOI,))
+    server, base = serve(cfg, http)
+    try:
+        for _ in range(2):  # the second request finds the copy and leaves it alone
+            with urllib.request.urlopen(f"{base}/fetch/{ELS}") as resp:
+                saved = resp.headers["X-Saved-As"]
+                assert resp.read() == b"%PDF-1.7 hello"
+    finally:
+        server.shutdown()
+    files = [p.relative_to(cfg.api.pdf_dir).as_posix() for p in cfg.api.pdf_dir.rglob("*") if p.is_file()]
+    assert len(files) == 1 and files[0].startswith(f"_keresre/PMID{ELS}-") and files[0].endswith(".pdf")
+    assert saved is None  # only the first answer announced a new file
+    assert (cfg.api.pdf_dir / files[0]).read_bytes() == b"%PDF-1.7 hello"
+    assert scan_pdf_dir(cfg.api.pdf_dir) == []  # the daily ledger does not take it for one of its own

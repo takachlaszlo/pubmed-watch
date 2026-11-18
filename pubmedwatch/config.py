@@ -175,6 +175,7 @@ class DownloadsConfig:
     retry_for_days: int  # ... until this many days after the first attempt
     folders: list[str]  # PDF folder levels, outermost first: section | journal | issue | year
     inbox: str  # flat folder n8n saves into; the service files the PDFs from here
+    on_demand: str  # PDFs fetched by GET /fetch/<pmid> are kept here, apart from the daily ones
     sections: list[str]  # report sections whose PDFs are downloaded; empty = all
     kinds: list[str]  # article kinds to download (guideline, systematic_review, ...); empty = all
     preprints: bool  # also download the preprint of an article that has no downloadable published version
@@ -257,6 +258,7 @@ def load_config(path: str | os.PathLike | None = None) -> Config:
         retry_for_days=int(dl.get("retry_for_days", 365)),
         folders=[str(f) for f in dl.get("folders", ["journal", "issue"])],
         inbox=str(dl.get("inbox", DEFAULT_INBOX)),
+        on_demand=str(dl.get("on_demand", "_keresre")),
         sections=[str(x) for x in dl.get("sections", [])],
         kinds=[str(x) for x in dl.get("kinds", [])],
         preprints=bool(dl.get("preprints", True)),

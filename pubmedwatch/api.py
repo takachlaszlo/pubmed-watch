@@ -77,6 +77,11 @@ def upstream_for(cfg: Config, article: dict) -> tuple[str, dict]:
     raise ApiError(400, "ehhez a cikkhez nincs kulcsos forrás (vagy hiányzik a kulcs)")
 
 
+def _chain(first: bytes, rest):
+    yield first
+    yield from rest
+
+
 class ApiError(Exception):
     def __init__(self, status: int, message: str):
         super().__init__(message)
@@ -240,7 +245,9 @@ def make_server(cfg: Config, host: str = "0.0.0.0", http=None) -> ThreadingHTTPS
             url, headers = upstream_for(cfg, article)
             self._stream_pdf(pmid, url, headers, pdf_filename(article))
 
-        def _stream_pdf(self, pmid: str, url: str, headers: dict, filename: str, source: str = "") -> None:
+        def _stream_pdf(self, pmid: str, url: str, headers: dict, filename: str, source: str = "",
+                        keep: Path | None = None) -> None:
+            """`keep`: a copy of the PDF is written there as well (complete files only; never overwrites)."""
             try:
                 # one try only: n8n waits at most two minutes, and a failed try comes back at the next daily run
                 resp = http.stream(url, headers=headers, attempts=1)
@@ -256,13 +263,33 @@ def make_server(cfg: Config, host: str = "0.0.0.0", http=None) -> ThreadingHTTPS
                 self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
                 if source:
                     self.send_header("X-PDF-Source", source)
+                copy, part = None, None
+                if keep is not None and not keep.exists():
+                    try:
+                        keep.parent.mkdir(parents=True, exist_ok=True)
+                        part = keep.with_name(keep.name + ".part")
+                        copy = part.open("wb")
+                        self.send_header("X-Saved-As", quote(keep.relative_to(cfg.api.pdf_dir).as_posix()))
+                    except OSError as exc:  # the caller still gets the PDF
+                        log.warning("a kért PDF nem menthető (%s): %s", pmid, exc)
+                        copy = None
                 self.end_headers()
+                complete = False
                 try:
-                    self.wfile.write(first)
-                    for chunk in chunks:
+                    for chunk in _chain(first, chunks):
+                        if copy:
+                            copy.write(chunk)
                         self.wfile.write(chunk)
+                    complete = True
                 except Exception as exc:  # headers are out: nothing sensible to send any more
                     log.warning("a PDF továbbítása megszakadt (%s): %s", pmid, redact(exc))
+                finally:
+                    if copy:
+                        copy.close()
+                        if complete:
+                            part.replace(keep)
+                        else:
+                            part.unlink(missing_ok=True)
             finally:
                 resp.close()
 
@@ -293,7 +320,11 @@ def make_server(cfg: Config, host: str = "0.0.0.0", http=None) -> ThreadingHTTPS
             else:
                 url, headers = upstream_for(cfg, {"pdf_source": links.pdf_source, "doi": article.get("doi"),
                                                   "openalex_id": links.openalex_id})
-            self._stream_pdf(pmid, url, headers, pdf_filename(article), links.pdf_source)
+            keep = None
+            if cfg.downloads.on_demand and cfg.api.pdf_dir and Path(cfg.api.pdf_dir).is_dir():
+                # "PMID..." never matches the daily naming scheme, so the ledger's folder scan ignores these files
+                keep = Path(cfg.api.pdf_dir) / cfg.downloads.on_demand / f"PMID{pmid}-{pdf_filename(article)}"
+            self._stream_pdf(pmid, url, headers, pdf_filename(article), links.pdf_source, keep)
 
         def do_GET(self) -> None:  # noqa: N802 (http.server naming)
             url = urlsplit(self.path)
