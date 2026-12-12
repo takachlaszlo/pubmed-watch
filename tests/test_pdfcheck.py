@@ -35,6 +35,18 @@ def test_mismatch(text, bad):
     assert bool(mismatch(text, TITLE)) is bad
 
 
+def test_supplement_after_a_licence_line_and_drug_labels_are_caught():
+    jama_supplement = ("© 2026 Hanenberg L et al. JAMA Network Open. This is an open access article distributed under "
+                       "the terms of the CC-BY-NC-ND License. Supplemental Online Content Hanenberg L. " + TITLE +
+                       ". eMethods. eTable 1. This supplemental material has been provided by the authors. " * 3)
+    label = ("HIGHLIGHTS OF PRESCRIBING INFORMATION These highlights do not include all the information needed to use "
+             "VAGIFEM safely. Vagifem (estradiol vaginal inserts) urinary tract infection prevention. " * 3)
+    assert mismatch(jama_supplement, TITLE)
+    assert mismatch(label, "Vaginal Estrogen for Urinary Tract Infection Prevention: A Narrative Review of Evidence")
+    article_with_sidebar = ARTICLE_TEXT.replace("Key Points", "+ Supplemental content Key Points")
+    assert mismatch(article_with_sidebar, TITLE) == ""          # a JAMA article's own sidebar label is fine
+
+
 def test_translated_and_short_titles_are_not_judged():
     assert mismatch(OTHER_PAPER, "[Antibiotic prophylaxis in dentistry: an update]") == ""
     assert mismatch(OTHER_PAPER, "Pertussis in infants") == ""

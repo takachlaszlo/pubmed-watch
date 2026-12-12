@@ -23,6 +23,12 @@ SUPPLEMENT_STARTS = ("data sharing statement", "supplemental online content", "s
                      "supplementary material", "supplementary materials", "supplementary appendix",
                      "supplementary information", "supplemental material", "supplemental digital content",
                      "online supplement", "online-only supplement", "appendix s1", "supporting information")
+# phrases that only a supplement or a drug label carries near its start, even after a licence notice (JAMA puts the
+# copyright line before "Supplemental Online Content"); an article's own first page says "Supplemental content"
+NON_ARTICLE_NEAR_START = ("supplemental online content", "this supplemental material has been provided by the authors",
+                          "highlights of prescribing information", "full prescribing information contents",
+                          "summary of product characteristics", "package leaflet information for the user")
+NEAR_START = 1200
 STOPWORDS = set("""a an and are as at be between by for from has have in into is it its of on or that the their this
 to versus vs was were with without among after before during under over than using use based study trial review
 systematic meta analysis analyses scoping umbrella narrative clinical patients patient children child pediatric
@@ -76,6 +82,10 @@ def mismatch(text: str | None, title: str) -> str:
     for start in SUPPLEMENT_STARTS:
         if head.startswith(start) or head[:80].find(start) != -1:
             return f"melléklet a cikk helyett ({start})"
+    near = folded[:NEAR_START]
+    for phrase in NON_ARTICLE_NEAR_START:
+        if phrase in near:
+            return f"nem a cikk, hanem melléklet vagy gyógyszer-leírás ({phrase})"
     title = (title or "").strip()
     if title.startswith("["):  # PubMed's English translation of a non-English title: the PDF need not contain it
         return ""

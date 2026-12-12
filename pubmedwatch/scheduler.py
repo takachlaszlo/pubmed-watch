@@ -106,8 +106,9 @@ def _startup_tasks(config_path: str | None) -> None:
     except Exception:
         log.exception("a PDF-ek rendezése indításkor sikertelen")
     try:
-        # one-off: the content check is new; files saved before it are checked once (supplements, other papers)
-        _once(cfg, "pdf_content_check", "2026-11-17", lambda: recheck_downloaded_pdfs(cfg))
+        # one-off per check version: files saved before a check was added or widened are checked once (supplements,
+        # drug labels, other papers). Bump the value when pdfcheck learns a new kind of wrong file.
+        _once(cfg, "pdf_content_check", "2026-12-12", lambda: recheck_downloaded_pdfs(cfg))
     except Exception:
         log.exception("a letöltött PDF-ek ellenőrzése sikertelen")
     # a newly configured source (a key added to the compose) searches all recent articles once, automatically
