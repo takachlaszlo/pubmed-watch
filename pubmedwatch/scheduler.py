@@ -98,6 +98,7 @@ def _rating_loop(config_path: str | None) -> None:
         try:
             run_rating(cfg)
             (cfg.data_dir / marker_name).write_text(datetime.now().date().isoformat(), encoding="utf-8")
+            export_library(config_path)  # the new ratings reach the web view with the next sync
         except Exception:
             log.exception("az értékelés hibával leállt; a következő futás pótolja")
 
@@ -113,9 +114,33 @@ def _rating_loop(config_path: str | None) -> None:
         time.sleep(61)
 
 
+EXPORT_EVERY = 30 * 60  # seconds; the NAS sync task copies the export to the web server daily at 10:00
+
+
+def export_library(config_path: str | None) -> None:
+    from .library import export_web
+    cfg = load_config(config_path)
+    storage = Storage(cfg.data_dir)
+    try:
+        if export_web(storage.db, cfg.api.pdf_dir, cfg.data_dir):
+            log.info("a weboldal listája frissítve (web-export)")
+    except Exception:
+        log.exception("a weboldal listájának kiírása nem sikerült")
+    finally:
+        storage.close()
+
+
+def _export_loop(config_path: str | None) -> None:
+    """Keeps data/web-export current: rating changes, new downloads, PDFs moved or deleted by hand."""
+    while True:
+        export_library(config_path)
+        time.sleep(EXPORT_EVERY)
+
+
 def start_rating(config_path: str | None) -> None:
     import threading
     threading.Thread(target=_rating_loop, args=(config_path,), name="rating", daemon=True).start()
+    threading.Thread(target=_export_loop, args=(config_path,), name="web-export", daemon=True).start()
 
 
 def sources_signature(cfg) -> str:

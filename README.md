@@ -183,8 +183,26 @@ letöltött cikk egyszer megy el, a PubMed-rekordjával és a PDF elejével, a M
 Az eredmény a `ratings` táblába kerül; a régebbi, kézi értékeléseket a `data/ratings_import.json` egyszer betölti
 indításkor (utána `.json.done` lesz a neve). Kulcs nélkül (`ANTHROPIC_API_KEY` üres) az értékelés nem fut.
 
-A webes nézet (külön repó: `szakirodalom-web`, a hemomir VPS-én, Tailscale-en át) csak ezeket a végpontokat látja,
-`X-Library-Token: <LIBRARY_TOKEN>` fejléccel; `LIBRARY_TOKEN` nélkül a végpontok ki vannak kapcsolva:
+### Webes nézet: egyirányú tükör a hemomir VPS-en
+
+A webes nézet (külön repó: `szakirodalom-web`, `https://szakirodalom.hemomir.hu`) nem a NAS-hoz kapcsolódik, hanem
+egy tükörből dolgozik, amelyet a NAS küld fel a VPS-re:
+
+1. A figyelő félóránként, és minden értékelés után, kiírja a listát a `data/web-export` mappába: `library.json`
+   (és tömörítve `.gz`), meg `pdfs.tsv` (PMID és a PDF helye a PDF-mappában). Csak azt írja át, ami változott.
+2. A [`nas/szakirodalom-sync.sh`](nas/szakirodalom-sync.sh) a DSM Feladatütemezőjéből naponta egyszer, 10:00-kor fut (root; a reggeli letöltés és a 08:30-as értékelés után). A
+   listában szereplő PDF-eket `web-sync/pdf/<pmid>.pdf` néven hardlinkeli (helyet nem foglal), és rsync-kel
+   felküldi a VPS-re (`--delete`: amit itt törölnek vagy karanténba tesznek, ott is eltűnik), utána a listát.
+   A VPS-en a kulcs csak a `/srv/szakirodalom-data` mappába írhat (rrsync), mást nem futtathat.
+3. Napló: `data/szakirodalom-sync.log`. A kulcs `/root/.ssh/szakirodalom_sync`, a nyilvános fele
+   `szakirodalom-sync-kulcs.pub` a projekt mappájában (ezt kell a VPS-re felvenni).
+
+Beállítás a DSM-ben: Vezérlőpult → Feladatütemező → Létrehozás → Ütemezett feladat → Felhasználó által definiált
+szkript; felhasználó: `root`; ütemezés: naponta, 10:00-kor (egyszer); szkript:
+`bash /volume1/docker/pubmed-watch/szakirodalom-sync.sh` (a fájl ebből a repóból másolandó oda).
+
+Az alábbi API-végpontok (`X-Library-Token: <LIBRARY_TOKEN>` fejléccel) a tükör óta nem kellenek a webes nézethez;
+`LIBRARY_TOKEN` nélkül ki vannak kapcsolva:
 
 | Végpont | Tartalom |
 |---------|----------|

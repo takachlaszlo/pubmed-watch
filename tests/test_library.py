@@ -1,3 +1,4 @@
+import gzip
 import json
 import threading
 import urllib.error
@@ -147,3 +148,17 @@ def test_library_is_off_without_a_token(cfg, lib):
         assert err.value.code == 404
     finally:
         srv.shutdown()
+
+
+def test_web_export_lists_pdfs_and_rewrites_only_changes(cfg, lib):
+    library.import_ratings(lib.db, [{"pmid": "1", "tier": 1, "title": "A"}, {"pmid": "9", "tier": 2, "title": "B"}])
+    assert library.export_web(lib.db, cfg.api.pdf_dir, cfg.data_dir)
+    out = cfg.data_dir / library.EXPORT_DIR
+    rows = {r["pmid"]: r for r in json.loads((out / "library.json").read_text(encoding="utf-8"))}
+    assert rows["1"]["pdf"] is True and rows["9"]["pdf"] is False           # 9 has no PDF on disk
+    assert (out / "pdfs.tsv").read_text(encoding="utf-8") == "1\tJ/2026_vol-1/2026-1-title-1.pdf\n"
+    assert gzip.decompress((out / "library.json.gz").read_bytes()) == (out / "library.json").read_bytes()
+    assert not library.export_web(lib.db, cfg.api.pdf_dir, cfg.data_dir)   # nothing changed
+    library.quarantine(cfg.api.pdf_dir, "J/2026_vol-1/2026-1-title-1.pdf", {"pmid": "1"})
+    assert library.export_web(lib.db, cfg.api.pdf_dir, cfg.data_dir)       # moved: new path
+    assert (out / "pdfs.tsv").read_text(encoding="utf-8").startswith("1\t_karanten/J/")

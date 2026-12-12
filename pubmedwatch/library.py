@@ -9,8 +9,10 @@ its folder path, and listed in `_karanten/karanten_lista.csv`.
 from __future__ import annotations
 
 import csv
+import gzip
 import json
 import logging
+import os
 from datetime import datetime
 from pathlib import Path
 
@@ -113,6 +115,38 @@ def listing(db, tiers: set[int] | None = None) -> list[dict]:
         item.update(doi=r["doi"] or "", year=r["pub_year"] or "", entrez_date=r["entrez_date"] or "")
         rows.append(item)
     return rows
+
+
+EXPORT_DIR = "web-export"  # in the data folder; the NAS sync task mirrors it to the web server (see README)
+
+
+def _write_if_changed(path: Path, data: bytes) -> bool:
+    if path.exists() and path.read_bytes() == data:
+        return False
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, path)
+    return True
+
+
+def export_web(db, pdf_root: Path | str, data_dir: Path | str) -> bool:
+    """Writes the reading list for the web server's mirror: `library.json` (+ `.gz`) with a `pdf` flag per article,
+    and `pdfs.tsv` (pmid, path under the PDF folder) from which the sync task links each PDF as `<pmid>.pdf`.
+    Rewrites only what changed; returns True if anything did."""
+    out = Path(data_dir) / EXPORT_DIR
+    out.mkdir(parents=True, exist_ok=True)
+    files = pdf_files(pdf_root)
+    rows = listing(db)
+    for r in rows:
+        r["pdf"] = r["pmid"] in files
+    tsv = "".join(f"{r['pmid']}\t{files[r['pmid']]}\n" for r in rows if r["pdf"]
+                  if "\t" not in files[r["pmid"]] and "\n" not in files[r["pmid"]])
+    body = json.dumps(rows, ensure_ascii=False, separators=(",", ":")).encode()
+    changed = _write_if_changed(out / "pdfs.tsv", tsv.encode())
+    if _write_if_changed(out / "library.json", body):
+        _write_if_changed(out / "library.json.gz", gzip.compress(body, 9, mtime=0))
+        changed = True
+    return changed
 
 
 def stats(db) -> dict:
