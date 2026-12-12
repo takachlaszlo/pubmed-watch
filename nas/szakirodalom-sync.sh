@@ -61,6 +61,11 @@ rm -rf "$STAGE/pdf" && mv "$NEW" "$STAGE/pdf"
 count=$(find "$STAGE/pdf" -name '*.pdf' | wc -l)
 
 SSH="ssh -i $KEY -o BatchMode=yes -o IdentitiesOnly=yes -o UserKnownHostsFile=$KNOWN -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20"
+# A Synology Tailscale-csomagja alapból userspace módban fut: a NAS programjai így nem érik el közvetlenül a
+# tailnet-címeket (időtúllépés). A `tailscale nc` a Tailscale saját csatornáján viszi át a kapcsolatot.
+TS=$(command -v tailscale 2>/dev/null || true)
+[ -z "$TS" ] && [ -x /var/packages/Tailscale/target/bin/tailscale ] && TS=/var/packages/Tailscale/target/bin/tailscale
+[ -n "$TS" ] && SSH="$SSH -o ProxyCommand='$TS nc %h %p'"
 OPTS="-rt --delete --delay-updates --chmod=D755,F644 --timeout=600"
 
 # előbb a PDF-ek, utána a lista: a lista így sosem mutat olyan PDF-re, ami még nincs fent
