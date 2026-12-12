@@ -183,6 +183,25 @@ class DownloadsConfig:
 
 
 @dataclass
+class RatingConfig:
+    """The reading list: daily Claude rating of the downloaded articles, and the token of its read-only API."""
+    run_at: str  # HH:MM local time, after n8n's 07:00 download
+    model: str
+    max_per_run: int  # articles sent in one batch
+    wait_hours: float  # how long the job waits for a batch before leaving it to the next run
+    library_token: str  # empty = the /library endpoints are off
+
+    @classmethod
+    def from_env(cls) -> "RatingConfig":
+        run_at = _env("RATING_AT", "08:30")
+        if not re.fullmatch(r"\d{1,2}:\d{2}", run_at):
+            raise ValueError(f"RATING_AT formátuma ÓÓ:PP legyen, nem {run_at!r}")
+        return cls(run_at=run_at, model=_env("RATING_MODEL", "claude-opus-5-5"),
+                   max_per_run=int(_env("RATING_MAX_PER_RUN", "300") or 300),
+                   wait_hours=float(_env("RATING_WAIT_HOURS", "6") or 6), library_token=_env("LIBRARY_TOKEN"))
+
+
+@dataclass
 class Config:
     topics: list[Topic]
     sections: list[Section]
@@ -200,6 +219,7 @@ class Config:
     api: ApiConfig = field(default_factory=ApiConfig.from_env)
     sources: SourceConfig = field(default_factory=SourceConfig.from_env)
     report: ReportConfig = field(default_factory=ReportConfig.from_env)
+    rating: RatingConfig = field(default_factory=RatingConfig.from_env)
 
     def topic(self, topic_id: str) -> Topic | None:
         return next((t for t in self.topics if t.id == topic_id), None)

@@ -71,6 +71,53 @@ def _once(cfg, name: str, value: str, action) -> None:
     marker.write_text(value, encoding="utf-8")
 
 
+IMPORT_FILE = "ratings_import.json"  # earlier hand-made ratings; taken once at start, then renamed
+
+
+def _import_ratings(cfg) -> None:
+    from .library import import_ratings, load_report_json
+    path = cfg.data_dir / IMPORT_FILE
+    if not path.exists():
+        return
+    storage = Storage(cfg.data_dir)
+    try:
+        added = import_ratings(storage.db, load_report_json(path))
+    finally:
+        storage.close()
+    path.rename(path.with_suffix(".json.done"))
+    log.info("korábbi értékelések betöltve: %d cikk", added)
+
+
+def _rating_loop(config_path: str | None) -> None:
+    """The reading list's own day: rates what n8n downloaded, after the 07:00 download."""
+    from .rating import run_rating
+    marker_name = "rating_last_day.txt"
+
+    def run() -> None:
+        cfg = load_config(config_path)
+        try:
+            run_rating(cfg)
+            (cfg.data_dir / marker_name).write_text(datetime.now().date().isoformat(), encoding="utf-8")
+        except Exception:
+            log.exception("az értékelés hibával leállt; a következő futás pótolja")
+
+    cfg = load_config(config_path)
+    marker = cfg.data_dir / marker_name
+    today = datetime.now().date().isoformat()
+    done = marker.exists() and marker.read_text(encoding="utf-8").strip() == today
+    if not done and datetime.now() >= target_today(datetime.now(), cfg.rating.run_at):
+        run()  # missed today's slot (restart): catch up, and read back any batch a restart left behind
+    while True:
+        _sleep_until(next_target(datetime.now(), load_config(config_path).rating.run_at))
+        run()
+        time.sleep(61)
+
+
+def start_rating(config_path: str | None) -> None:
+    import threading
+    threading.Thread(target=_rating_loop, args=(config_path,), name="rating", daemon=True).start()
+
+
 def sources_signature(cfg) -> str:
     """Which optional link sources are configured (names only, never the keys)."""
     src = cfg.sources
@@ -136,6 +183,11 @@ def daemon(config_path: str | None = None) -> None:
     serve_in_background(cfg)  # first: the API must not wait for GitHub
     selfupdate.remember_start(make_http(cfg), cfg.update)
     _startup_tasks(config_path)
+    try:
+        _import_ratings(cfg)
+    except Exception:
+        log.exception("a korábbi értékelések betöltése sikertelen")
+    start_rating(config_path)
     now = datetime.now()
     log.info("ütemező elindult, napi futás: %s (helyi idő: %s)", cfg.schedule.run_at, now.strftime("%Y-%m-%d %H:%M"))
 

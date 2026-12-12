@@ -51,6 +51,16 @@ services:
       # n8n Webhook node URL-je; minden futás után ide megy az új tételek listája (üres = ki)
       N8N_WEBHOOK_URL: ""
 
+      # --- szakirodalom: napi értékelés Claude-dal és a webes nézet API-ja ---
+      # Anthropic API-kulcs (console.anthropic.com). Üresen az értékelés nem fut. Csak ide írd, ne a repóba.
+      ANTHROPIC_API_KEY: ""
+      # a webes nézet (szakirodalom.hemomir.hu) ezzel a tokennel olvassa a /library végpontokat
+      # (X-Library-Token fejléc). Hosszú, véletlen érték; üresen a /library végpontok ki vannak kapcsolva.
+      LIBRARY_TOKEN: ""
+      # az értékelés napi időpontja (az n8n 07:00-s letöltése után) és modellje
+      RATING_AT: "08:30"
+      RATING_MODEL: "claude-opus-5-5"
+
       # --- opcionális ---
       # ingyenes NCBI API-kulcs (gyorsabb lekérdezés); nélküle is működik
       NCBI_API_KEY: ""

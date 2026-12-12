@@ -36,7 +36,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
-from . import selfupdate
+from . import library, selfupdate
 from .config import Config
 from .downloads import inbox_relpath, organize_all, pdf_filename, pdf_relpath, safe_relpath, scan_pdf_dir, set_aside
 from .pdfcheck import check_pdf
@@ -326,11 +326,61 @@ def make_server(cfg: Config, host: str = "0.0.0.0", http=None) -> ThreadingHTTPS
                 keep = Path(cfg.api.pdf_dir) / cfg.downloads.on_demand / f"PMID{pmid}-{pdf_filename(article)}"
             self._stream_pdf(pmid, url, headers, pdf_filename(article), links.pdf_source, keep)
 
+        def _send_json(self, obj) -> None:
+            body = json.dumps(obj, ensure_ascii=False).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _library(self, parts: list[str], params: dict) -> None:
+            """The reading list for the web view: its own token (X-Library-Token), read-only, off without one."""
+            token = cfg.rating.library_token
+            if not token:
+                raise ApiError(404, "a könyvtár nincs bekapcsolva (LIBRARY_TOKEN)")
+            if not hmac.compare_digest(self.headers.get("X-Library-Token", ""), token):
+                raise ApiError(401, "hiányzó vagy hibás X-Library-Token fejléc")
+            if parts == ["library"]:
+                tiers = {int(t) for t in params.get("tier", "").split(",") if t.strip().isdigit()}
+                with lock:
+                    rows = library.listing(storage.db, tiers or None)
+                self._send_json(rows)
+            elif parts == ["library", "stats"]:
+                with lock:
+                    self._send_json(library.stats(storage.db))
+            elif len(parts) == 3 and parts[:2] == ["library", "pdf"] and parts[2].isdigit():
+                root = Path(cfg.api.pdf_dir)
+                with lock:
+                    row = storage.db.execute("SELECT path FROM downloads WHERE pmid=? AND version='vor' AND "
+                                             "status='ok'", (parts[2],)).fetchone()
+                rel = row["path"] if row and row["path"] and (root / row["path"]).is_file() else None
+                if rel is None and root.is_dir():  # moved since (quarantine, filed by hand): find it by name
+                    rel = library.pdf_files(root).get(parts[2])
+                if not rel or not safe_relpath(rel):
+                    raise ApiError(404, "ehhez a cikkhez nincs PDF")
+                full = root / rel
+                self.send_response(200)
+                self.send_header("Content-Type", "application/pdf")
+                self.send_header("Content-Length", str(full.stat().st_size))
+                self.send_header("Content-Disposition", f'inline; filename="{quote(full.name)}"')
+                self.send_header("Cache-Control", "private, max-age=3600")
+                self.end_headers()
+                with full.open("rb") as f:
+                    while chunk := f.read(65536):
+                        self.wfile.write(chunk)
+            else:
+                raise ApiError(404, "ismeretlen útvonal")
+
         def do_GET(self) -> None:  # noqa: N802 (http.server naming)
             url = urlsplit(self.path)
             params = {k: v[-1] for k, v in parse_qs(url.query).items()}
             parts = [p for p in url.path.split("/") if p]
             try:
+                if parts and parts[0] == "library":
+                    self._library(parts, params)
+                    return
                 if cfg.api.token and not hmac.compare_digest(self.headers.get("X-API-Key", ""), cfg.api.token):
                     raise ApiError(401, "hiányzó vagy hibás X-API-Key fejléc")
                 if len(parts) == 3 and parts[:2] == ["downloads", "file"] and parts[2].isdigit():

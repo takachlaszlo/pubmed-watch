@@ -166,6 +166,32 @@ előre létre kell hozni, és az n8n-nek írnia kell tudnia bele.
 Egyéb minta: a compose-ban az `N8N_WEBHOOK_URL`-t egy n8n Webhook node URL-jére állítva minden futás után
 POST érkezik `{event, run_id, window, counts, articles[], trials[]}` tartalommal.
 
+## Szakirodalom: napi értékelés és webes nézet
+
+A letöltött cikkeket a figyelő naponta (`RATING_AT`, alapból 08:30, az n8n 07:00-s letöltése után) értékelteti
+Claude-dal (`RATING_MODEL`, alapból `claude-opus-5-5`), gyermekgyógyász-infektológus szemmel. Minden még nem értékelt
+letöltött cikk egyszer megy el, a PubMed-rekordjával és a PDF elejével, a Message Batches API-n (fél ár; az eredmény
+általában egy órán belül megjön, a figyelő legfeljebb `RATING_WAIT_HOURS` órát vár, a többit a következő futás olvassa be).
+
+| Szint | Jelentés |
+|---|---|
+| 1 Kiemelt | gyakorlatot befolyásoló irányelv, RCT, metaanalízis, nagy kohorsz; magyar összefoglalóval |
+| 2 Érdemes | releváns, de kisebb, regionális vagy másodlagos gyakorlati értékű |
+| 3 Periférikus | gyermek-egészségügyi vagy fertőzéses téma, kis gyakorlati értékkel |
+| 4 Karantén | se nem gyermekgyógyászati, se nem fertőzéses, vagy nem a cikk PDF-je; a PDF a `_karanten` mappába kerül |
+
+Az eredmény a `ratings` táblába kerül; a régebbi, kézi értékeléseket a `data/ratings_import.json` egyszer betölti
+indításkor (utána `.json.done` lesz a neve). Kulcs nélkül (`ANTHROPIC_API_KEY` üres) az értékelés nem fut.
+
+A webes nézet (külön repó: `szakirodalom-web`, a hemomir VPS-én, Tailscale-en át) csak ezeket a végpontokat látja,
+`X-Library-Token: <LIBRARY_TOKEN>` fejléccel; `LIBRARY_TOKEN` nélkül a végpontok ki vannak kapcsolva:
+
+| Végpont | Tartalom |
+|---------|----------|
+| `GET /library` | az értékelt cikkek listája (szűrő: `tier=1,2`) |
+| `GET /library/stats` | darabszámok szintenként, utolsó értékelés, függő batchek |
+| `GET /library/pdf/<pmid>` | a cikk PDF-je, bárhol van a PDF-mappában (a karanténban is) |
+
 ## Önfrissítés
 
 A konténer minden induláskor a GitHubról tölti le a programot (`main` ág), ezért egy frissítéshez elég az

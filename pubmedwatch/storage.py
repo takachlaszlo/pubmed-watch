@@ -117,6 +117,32 @@ CREATE TABLE IF NOT EXISTS downloads (
     source TEXT NOT NULL DEFAULT '',            -- n8n (reported) | disk (found in the PDF folder)
     PRIMARY KEY (pmid, version)
 );
+-- The reading list: how relevant each downloaded article is for a paediatrician / ID specialist (see library.py).
+CREATE TABLE IF NOT EXISTS ratings (
+    pmid TEXT PRIMARY KEY,
+    tier INTEGER NOT NULL,                      -- 1 kiemelt | 2 érdemes | 3 periférikus | 4 karantén
+    category TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL DEFAULT '',
+    journal TEXT NOT NULL DEFAULT '',
+    design TEXT NOT NULL DEFAULT '',
+    pages INTEGER,
+    note TEXT NOT NULL DEFAULT '',              -- one or two Hungarian sentences (or why it was quarantined)
+    finding TEXT NOT NULL DEFAULT '',           -- tier 1: key finding
+    practice TEXT NOT NULL DEFAULT '',          -- tier 1: take-home message
+    caveat TEXT NOT NULL DEFAULT '',
+    why TEXT NOT NULL DEFAULT '',               -- re-rating / quarantine reason
+    batch TEXT NOT NULL DEFAULT '',             -- download period label, e.g. 2026.11.18–12.12
+    rated_at TEXT NOT NULL,
+    rated_by TEXT NOT NULL DEFAULT ''           -- model id, or "import"
+);
+CREATE INDEX IF NOT EXISTS ratings_tier ON ratings(tier);
+-- Message Batches the rating job has sent and not yet read back (survives a restart).
+CREATE TABLE IF NOT EXISTS rating_batches (
+    id TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL,
+    pmids TEXT NOT NULL,                        -- JSON list
+    status TEXT NOT NULL DEFAULT 'sent'         -- sent | done
+);
 """
 
 JSON_ARTICLE = ("abstract", "authors", "pub_types", "mesh", "keywords", "author_emails")
