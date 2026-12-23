@@ -103,7 +103,7 @@ def test_request_is_cached_structured_and_carries_the_record():
                "pub_types": ["Randomized Controlled Trial"], "abstract": [{"label": "RESULTS", "text": "Fewer days."}]}
     text = article_text(article, "PDF start")
     assert "RESULTS: Fewer days." in text and "PDF start" in text and "Randomized" in text
-    params = request_params("claude-opus-5-5", text)
+    params = request_params("claude-opus-5-6", text)
     assert params["system"][0]["cache_control"] == {"type": "ephemeral"}
     assert params["output_config"]["format"]["schema"]["additionalProperties"] is False
     assert "thinking" not in params and "temperature" not in params

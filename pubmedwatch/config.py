@@ -196,7 +196,7 @@ class RatingConfig:
         run_at = _env("RATING_AT", "08:30")
         if not re.fullmatch(r"\d{1,2}:\d{2}", run_at):
             raise ValueError(f"RATING_AT formátuma ÓÓ:PP legyen, nem {run_at!r}")
-        return cls(run_at=run_at, model=_env("RATING_MODEL", "claude-opus-5-5"),
+        return cls(run_at=run_at, model=_env("RATING_MODEL", "claude-opus-5-6"),
                    max_per_run=int(_env("RATING_MAX_PER_RUN", "300") or 300),
                    wait_hours=float(_env("RATING_WAIT_HOURS", "6") or 6), library_token=_env("LIBRARY_TOKEN"))
 

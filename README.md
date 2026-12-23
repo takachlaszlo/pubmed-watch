@@ -169,7 +169,7 @@ POST érkezik `{event, run_id, window, counts, articles[], trials[]}` tartalomma
 ## Szakirodalom: napi értékelés és webes nézet
 
 A letöltött cikkeket a figyelő naponta (`RATING_AT`, alapból 08:30, az n8n 07:00-s letöltése után) értékelteti
-Claude-dal (`RATING_MODEL`, alapból `claude-opus-5-5`), gyermekgyógyász-infektológus szemmel. Minden még nem értékelt
+Claude-dal (`RATING_MODEL`, alapból `claude-opus-5-6`), gyermekgyógyász-infektológus szemmel. Minden még nem értékelt
 letöltött cikk egyszer megy el, a PubMed-rekordjával és a PDF elejével, a Message Batches API-n (fél ár; az eredmény
 általában egy órán belül megjön, a figyelő legfeljebb `RATING_WAIT_HOURS` órát vár, a többit a következő futás olvassa be).
 

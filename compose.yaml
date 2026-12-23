@@ -59,7 +59,7 @@ services:
       LIBRARY_TOKEN: ""
       # az értékelés napi időpontja (az n8n 07:00-s letöltése után) és modellje
       RATING_AT: "08:30"
-      RATING_MODEL: "claude-opus-5-5"
+      RATING_MODEL: "claude-opus-5-6"
 
       # --- opcionális ---
       # ingyenes NCBI API-kulcs (gyorsabb lekérdezés); nélküle is működik
