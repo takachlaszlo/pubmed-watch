@@ -19,6 +19,9 @@ oa_recheck_days: 365
 # Küldjön-e levelet akkor is, ha nincs új tétel.
 send_empty: false
 
+# Menjen-e napi levél. false = nem megy; a keresés, a letöltés, az értékelés és a weboldal ettől még működik.
+send_mail: false
+
 blocks:
   # gyermek – laza (abstract is): csak a kis, nagy értékű témákhoz
   ped_loose: >-

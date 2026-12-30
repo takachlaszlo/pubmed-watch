@@ -86,6 +86,13 @@ def test_webhook_payload(cfg, mails, monkeypatch):
     assert article["pmid"] == "42825830" and set(article["links"]) == {"pubmed", "doi", "fulltext", "pdf", "preprint_pdf"}
 
 
+def test_mail_switched_off_still_runs_and_writes_the_report(cfg, mails):
+    cfg.send_mail = False
+    result = runner.run_once(cfg, today=DAY1, http=FakeHttp(cfg, {"gyermek-ams": ["42825830"]}))
+    assert mails == [] and not result.mail_sent and result.new_articles == 1
+    assert "42825830" in (cfg.data_dir / "last_report.html").read_text(encoding="utf-8")
+
+
 def test_mail_failure_keeps_data(cfg, monkeypatch):
     def boom(*args):
         raise OSError("mail.home.arpa nem válaszol")

@@ -350,7 +350,7 @@ def run_once(cfg: Config, send_mail: bool = True, today: date | None = None, htt
         cfg.data_dir.joinpath("last_report.txt").write_text(digest.text, encoding="utf-8")
 
         mail_sent, message = False, ""
-        if send_mail and (report_articles or report_trials or baseline or cfg.send_empty):
+        if send_mail and cfg.send_mail and (report_articles or report_trials or baseline or cfg.send_empty):
             try:
                 mailer.send_with_retry(cfg.mail, digest.subject, digest.html, digest.text)
                 mail_sent = True

@@ -212,6 +212,7 @@ class Config:
     oa_recheck_days: int
     baseline_digest_days: int
     send_empty: bool
+    send_mail: bool  # false = no daily mail; everything else still runs
     data_dir: Path
     mail: MailConfig = field(default_factory=MailConfig.from_env)
     schedule: ScheduleConfig = field(default_factory=ScheduleConfig.from_env)
@@ -300,5 +301,6 @@ def load_config(path: str | os.PathLike | None = None) -> Config:
         oa_recheck_days=int(raw.get("oa_recheck_days", 365)),
         baseline_digest_days=int(raw.get("baseline_digest_days", 2)),
         send_empty=bool(raw.get("send_empty", False)),
+        send_mail=bool(raw.get("send_mail", True)),
         data_dir=Path(_env("PUBMEDWATCH_DATA", "/data")),
     )

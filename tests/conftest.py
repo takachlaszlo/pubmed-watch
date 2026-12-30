@@ -23,7 +23,9 @@ def _quiet_env(monkeypatch, tmp_path):
 
 @pytest.fixture
 def cfg():
-    return load_config()
+    config = load_config()
+    config.send_mail = True  # switched off in the live config; the tests cover the mail as well
+    return config
 
 
 def fixture_bytes(name: str) -> bytes:

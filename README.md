@@ -27,6 +27,9 @@ közös építőkövekből (`blocks`). Egy szűrőt elég egy helyen javítani.
 
 ## Napi levél
 
+**Jelenleg ki van kapcsolva** (`send_mail: false` a `config/config.yaml`-ban), mert a cikkek a weboldalon látszanak.
+Visszakapcsolás: `send_mail: true`. A napi összesítő levél nélkül is elkészül (`data/last_report.html`).
+
 - Az elején összesítő tábla, utána a szekciók: **irányelvek** (a „frissített” cím külön jelölve),
   **gyermek-AMS**, **gyermekinfektológia**, **folyamatban lévő vizsgálatok** (adatlap abstract-részlettel),
   majd a **szisztematikus review-k** és az **innováció** tömör listában.
