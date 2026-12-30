@@ -15,15 +15,27 @@ class Answer:
         self.text = text
 
 
+def refs(sha, branch="main"):
+    """What GitHub's git address answers (pkt-line format, shortened)."""
+    return (f"001e# service=git-upload-pack\n0000015b{sha} HEAD\0multi_ack symref=HEAD:refs/heads/{branch}\n"
+            f"003d{sha} refs/heads/{branch}\n003f{'c' * 40} refs/heads/other\n0000")
+
+
 class GitHub:
-    def __init__(self, answer=SHA_A, error=None):
-        self.answer, self.error, self.calls = answer, error, []
+    """Answers the git address with `answer` as the head of main; `api` answers the API fallback."""
+
+    def __init__(self, answer=SHA_A, error=None, git_error=None, api=None):
+        self.answer, self.error, self.git_error, self.api, self.calls = answer, error, git_error, api, []
 
     def request(self, method, url, headers=None, attempts=None, **kwargs):
         self.calls.append((url, headers))
         if self.error:
             raise self.error
-        return Answer(self.answer + "\n")
+        if "api.github.com" in url:
+            return Answer((self.api or self.answer) + "\n")
+        if self.git_error:
+            raise self.git_error
+        return Answer(refs(self.answer))
 
 
 @pytest.fixture(autouse=True)
@@ -33,14 +45,23 @@ def _fresh_process():
     selfupdate.running.update(sha="", started_at="")
 
 
-def test_the_newest_commit_is_asked_from_github():
+def test_the_newest_commit_is_asked_from_the_git_address():
     gh = GitHub()
     assert selfupdate.latest_sha(gh, "takachlaszlo/pubmed-watch", "main") == SHA_A
-    url, headers = gh.calls[0]
+    assert [url for url, _ in gh.calls] == [
+        "https://github.com/takachlaszlo/pubmed-watch.git/info/refs?service=git-upload-pack"]
+    assert selfupdate.latest_sha(GitHub(), "r", "other") == "c" * 40               # the named branch, not HEAD
+    assert selfupdate.latest_sha(GitHub(error=RuntimeError("offline")), "r", "main") == ""
+
+
+def test_the_api_is_the_fallback():
+    gh = GitHub(git_error=RuntimeError("HTTP 503 (github.com)"), api=SHA_B)
+    assert selfupdate.latest_sha(gh, "takachlaszlo/pubmed-watch", "main") == SHA_B
+    url, headers = gh.calls[-1]
     assert url == "https://api.github.com/repos/takachlaszlo/pubmed-watch/commits/main"
     assert headers["Accept"] == "application/vnd.github.sha"
-    assert selfupdate.latest_sha(GitHub(answer="<html>rate limited</html>"), "r", "b") == ""
-    assert selfupdate.latest_sha(GitHub(error=RuntimeError("offline")), "r", "b") == ""
+    rate_limited = GitHub(git_error=RuntimeError("HTTP 503"), api="<html>rate limited</html>")
+    assert selfupdate.latest_sha(rate_limited, "r", "main") == ""
 
 
 def test_restarts_only_for_a_known_newer_version(cfg):
@@ -51,11 +72,10 @@ def test_restarts_only_for_a_known_newer_version(cfg):
     assert selfupdate.newer_version(GitHub(SHA_B), cfg.update) == SHA_B
 
 
-def test_never_restarts_blind(cfg):
+def test_an_unknown_start_restarts_once_github_answers(cfg):
     selfupdate.remember_start(GitHub(error=RuntimeError("offline")), cfg.update)  # unknown since the start
-    assert selfupdate.newer_version(GitHub(SHA_B), cfg.update) == ""
-    assert selfupdate.running["sha"] == SHA_B                                    # known from now on
-    assert selfupdate.newer_version(GitHub(SHA_B), cfg.update) == ""
+    assert selfupdate.newer_version(GitHub(error=RuntimeError("still away")), cfg.update) == ""  # never blind
+    assert selfupdate.newer_version(GitHub(SHA_B), cfg.update) == SHA_B         # may run old code: restart
 
 
 def test_can_be_switched_off(monkeypatch):

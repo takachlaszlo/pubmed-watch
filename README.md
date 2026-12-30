@@ -218,8 +218,11 @@ Az alábbi API-végpontok (`X-Library-Token: <LIBRARY_TOKEN>` fejléccel) a tük
 A konténer minden induláskor a GitHubról tölti le a programot (`main` ág), ezért egy frissítéshez elég az
 újraindítás. Ezt a figyelő maga intézi: naponta, fél órával a napi futás előtt (alapból 06:00-kor) megkérdezi a
 GitHubtól a legújabb változat azonosítóját, és ha az eltér attól, amivel elindult, kilép; a Docker
-(`restart: unless-stopped`) azonnal újraindítja, és az új kód tölti le magát. Ha a GitHub épp nem érhető el, vagy
-nem tudni, mi fut, nem indul újra. Kikapcsolás: `AUTO_UPDATE: "false"` a compose-ban. A futó változatot a
+(`restart: unless-stopped`) azonnal újraindítja, és az új kód tölti le magát. Az azonosítót a git-címről kérdezi
+(mint a `git ls-remote`), nem az api.github.com-ról: annak óránként 60 kérés a kerete IP-címenként, amin az otthoni
+hálózat minden eszköze osztozik, és 2026 decemberétől reggelente 429-cel elutasított; az API csak tartalék. Ha a
+GitHub épp nem érhető el, nem indul újra. Ha induláskor nem derült ki, mi fut, az első sikeres ellenőrzéskor egyszer
+újraindul, hogy biztosan a legújabb kód fusson. Kikapcsolás: `AUTO_UPDATE: "false"` a compose-ban. A futó változatot a
 `GET /health` válaszának `version` mezője mutatja.
 
 ## Telepítés a NAS-ra
